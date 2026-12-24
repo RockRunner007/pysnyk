@@ -1,4 +1,4 @@
-from importlib_metadata import version  # type: ignore
+from importlib.metadata import version
 
 __title__ = "snyk"
 __description__ = "An API client for the Snyk API."
