@@ -1,11 +1,21 @@
 import argparse
 import json
+import os
 
 import xlsxwriter
 
 import ProjectDependenciesReport
 from snyk import SnykClient
 from utils import get_default_token_path, get_token
+
+
+def safe_path(path):
+    """Resolve an output path, refusing anything outside the current folder."""
+    resolved = os.path.realpath(path)
+    base_dir = os.path.realpath(os.getcwd())
+    if not resolved.startswith(base_dir + os.sep):
+        raise ValueError(f"path {path!r} is outside the current folder")
+    return resolved
 
 
 def parse_command_line_args():
@@ -143,7 +153,7 @@ def write_all_projects_nested_json(all_project_info, output_path):
 
     projects_obj = {"projects": all_projects_with_flattened_dependencies_tree_removed}
 
-    with open(output_path, "w") as output_json:
+    with open(safe_path(output_path), "w") as output_json:
         json.dump(projects_obj, output_json, indent=4)
 
 
@@ -157,14 +167,14 @@ def write_all_projects_flat_json(all_project_info, output_path):
 
     projects_obj = {"projects": all_projects_with_flattened_dependencies_tree_removed}
 
-    with open(output_path, "w") as output_json:
+    with open(safe_path(output_path), "w") as output_json:
         json.dump(projects_obj, output_json, indent=4)
 
 
 def write_all_project_output_csv(all_project_info, output_path):
     # using tab delimitation because I used ',' for the licenses
 
-    with open(output_path, "w") as output_csv:
+    with open(safe_path(output_path), "w") as output_csv:
         for next_project in all_project_info:
             str_csv_line = "%s  %s  %s  %s" % (
                 next_project["project_name"],
@@ -188,7 +198,7 @@ def write_all_project_output_csv(all_project_info, output_path):
 
 
 def write_all_project_output_excel(all_project_info, output_path):
-    excel_workbook = xlsxwriter.Workbook(output_path)
+    excel_workbook = xlsxwriter.Workbook(safe_path(output_path))
     excel_worksheet = excel_workbook.add_worksheet()
     format_bold = excel_workbook.add_format({"bold": True})
 
