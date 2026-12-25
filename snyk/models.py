@@ -90,6 +90,7 @@ class IssueData(DataClassJSONMixin):
     disclosureTime: Optional[str] = None
     CVSSv3: Optional[str] = None
     cvssScore: Optional[str] = None
+    cvssDetails: Optional[List[Any]] = None
     language: Optional[str] = None
     patches: Optional[Any] = None
     nearestFixedInVersion: Optional[str] = None
@@ -580,6 +581,7 @@ class Project(DataClassJSONMixin):
     type: str
     readOnly: bool
     testFrequency: str
+    lastTestedDate: str
     isMonitored: bool
     issueCountsBySeverity: IssueCounts
     importingUserId: Optional[str] = None
@@ -643,7 +645,6 @@ class Project(DataClassJSONMixin):
         # These attributes require us to get the latest snapshot
         if item in [
             "totalDependencies",
-            "lastTestedDate",
             "imageId",
             "imageTag",
             "imageBaseImage",
@@ -652,8 +653,6 @@ class Project(DataClassJSONMixin):
             snapshot = self._get_project_snapshot()
             if item == "totalDependencies":
                 return snapshot.get("totalDependencies", 0)
-            elif item == "lastTestedDate":
-                return snapshot.get("created")
             elif item == "imageId":
                 return snapshot.get("imageId")
             elif item == "imageTag":
