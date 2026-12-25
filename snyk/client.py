@@ -24,6 +24,7 @@ class SnykClient(object):
         self,
         token: str,
         url: Optional[str] = None,
+        rest_api_url: Optional[str] = None,
         user_agent: Optional[str] = USER_AGENT,
         debug: bool = False,
         tries: int = 1,
@@ -34,6 +35,7 @@ class SnykClient(object):
     ):
         self.api_token = token
         self.api_url = url or self.API_URL
+        self.rest_api_url = rest_api_url or self.REST_API_URL
         self.api_headers = {
             "Authorization": "token %s" % self.api_token,
             "User-Agent": user_agent,
@@ -45,9 +47,12 @@ class SnykClient(object):
         self.delay = delay
         self.verify = verify
         self.version = version
+
         # Ensure we don't have a trailing /
         if self.api_url[-1] == "/":
             self.api_url = self.api_url.rstrip("/")
+        if self.rest_api_url[-1] == "/":
+            self.rest_api_url = self.rest_api_url.rstrip("/")
 
         if debug:
             logging.basicConfig(level=logging.DEBUG)
@@ -141,9 +146,9 @@ class SnykClient(object):
             # When calling a "next page" link, it fails if a version parameter is appended on to the URL - this is a
             # workaround to prevent that from happening...
             if exclude_version:
-                url = f"{self.REST_API_URL}/{path}"
+                url = f"{self.rest_api_url}/{path}"
             else:
-                url = f"{self.REST_API_URL}/{path}?version={version}"
+                url = f"{self.rest_api_url}/{path}?version={version}"
         else:
             url = f"{self.api_url}/{path}"
 
@@ -226,13 +231,37 @@ class SnykClient(object):
             logger.debug(
                 f"GET_REST_PAGES: Another link exists: {page_data['links']['next']}"
             )
-            next_url = page_data.get("links", {}).get("next")
+
+            # Process links to get the next url
+            if "next" in page_data["links"]:
+                # If the next url is the same as the current url, break out of the loop
+                if (
+                    "self" in page_data["links"]
+                    and page_data["links"]["next"] == page_data["links"]["self"]
+                ):
+                    break
+                else:
+                    next_url = page_data.get("links", {}).get("next")
+            else:
+                # If there is no next url, break out of the loop
+                break
 
             # The next url comes back fully formed (i.e. with all the params already set, so no need to do it here)
             next_page_response = self.get(
                 next_url, {}, exclude_version=True, exclude_params=True
             )
             page_data = next_page_response.json()
+
+            # Verify that response contains data
+            if "data" in page_data:
+                # If the data is empty, break out of the loop
+                if len(page_data["data"]) == 0:
+                    break
+            # If response does not contain data, break out of the loop
+            else:
+                break
+
+            # Append the data from the next page to the return data
             return_data.extend(page_data["data"])
             logger.debug(
                 f"GET_REST_PAGES: Added another {len(page_data['data'])} items to the response"
